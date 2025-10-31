@@ -1,0 +1,247 @@
+---
+title: "COMPLETE STATISTICAL DATA ANALYSIS WITH R"
+author: "KEVIN OMANGA"
+date: "`r Sys.Date()`"
+output: word_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r warning=FALSE,message=FALSE}
+#complete data analysis with R
+#Loading necessary libraries
+library(tidyverse)
+library(readr)
+library(readxl)
+library(dplyr)
+library(VIM)
+library(naniar)
+library(ggplot2)
+library(forcats)
+library(scales)
+library(performance)
+library(GGally)
+library(cowplot)
+
+#loading necessary dataset
+data=read.csv("C:/Users/omang/OneDrive/Desktop/Data Science/Stroke (1).csv")
+
+#viewing the dataset
+head(data,20)
+
+#checking the structure of the dataset
+glimpse(data)
+
+#converting data types
+data$bmi=as.double(data$bmi)
+
+#checking missing values per column
+colSums(is.na(data))
+
+#handling missing values with median 
+data$bmi=data$bmi %>% replace_na(median(data$bmi,na.rm = TRUE))
+
+# Summarize mean age and bmi  by gender
+summary_gender=data %>% group_by(gender) %>% 
+  summarise(mean_age=mean(age),mean_bmi=mean(bmi))
+table(summary_gender)
+
+
+#Bivariate Analysis
+
+#Continuous vs Continuous → Correlation
+#If p < 0.05, there’s a significant linear relationship.
+#checking linear relationship between age and bmi
+#Null hypothesis (H₀): There is no linear correlation between age and BMI (r = 0)
+#Alternative hypothesis (H₁): There is a linear correlation (r ≠ 0)
+
+cor.test(data$age,data$bmi)
+
+#Interpretation of the Correlation Coefficient (r = 0.324)
+
+#The correlation coefficient is 0.324, which means there’s a positive, moderate relationship between age and BMI.
+#As age increases, BMI tends to increase — though not perfectly (since r < 0.5).
+#The direction is positive, indicating that older individuals generally have higher BMI values on average.
+
+#Statistical Significance (p < 2.2e-16)
+#The p-value is extremely small (< 0.001), which means the correlation is statistically significant.
+#you can reject the null hypothesis — there is strong evidence that age and BMI are linearly related in your dataset.
+
+#visual confirmation
+ggplot(data, aes(x = age, y = bmi)) +
+  geom_point(alpha = 0.4, color = "blue") +
+  geom_smooth(method = "lm", color = "red") +
+  labs(
+    title = "Scatterplot of Age vs BMI",
+    x = "Age (years)",
+    y = "Body Mass Index (BMI)"
+  ) +
+  theme_minimal()
+
+
+#Continuous vs Categorical → t-test
+#Null hypothesis (H₀): Mean BMI is the same in both groups.
+#Alternative hypothesis (H₁): Mean BMI differs between groups.
+
+unique(data$heart_disease)
+t.test(bmi~heart_disease,data=data)
+#Statistical Significance
+
+#t = -3.903 shows how many standard errors the difference in means is away from zero.
+#p-value = 0.0001135 (< 0.001) means the difference is highly statistically significant.
+#Therefore, we reject the null hypothesis — BMI differs significantly between the two groups.
+
+#visualizing the result
+ggplot(data, aes(x = as.factor(heart_disease), y = bmi, fill = as.factor(heart_disease))) +
+  geom_boxplot() +
+  labs(
+    title = "Comparison of BMI by Heart Disease Status",
+    x = "Heart Disease (0 = No, 1 = Yes)",
+    y = "Body Mass Index (BMI)"
+  ) +
+  theme_minimal()
+
+
+
+#Continuous vs Categorical →ANOVA
+# ANOVA (more than 2 groups)
+#Null hypothesis (H₀):All gender groups have the same mean BMI.
+#Alternative hypothesis (H₁):At least one gender group has a different mean BMI.
+
+aov_model=aov(bmi~gender,data=data)
+summary(aov_model)
+
+#p-value = 0.118 > 0.05
+#Therefore, we fail to reject the null hypothesis
+#This means:There is no statistically significant difference in mean BMI between gender groups at the 5% significance level.
+
+
+#Categorical vs Categorical → Chi-Square Test
+#checking association between bmi and gender
+#If p < 0.05, there’s a significant association between gender and BMI category
+
+#Create contingency table
+table_bmi_gender=table(data$gender,data$bmi)
+view(table_bmi_gender)
+
+chisq.test(table_bmi_gender)
+summary(table_bmi_gender)
+
+#Since p = 0.9824 > 0.05,e fail to reject the null hypothesis.
+
+#That means there is no statistically significant association between BMI category and gender in your dataset.
+
+#visualizing the result
+ggplot(data, aes(x = gender, fill = bmi)) +
+  geom_bar(fill="blue",position = "fill") +
+  labs(title = "Proportion of BMI Categories Across Genders",
+       x = "Gender",
+       y = "Proportion") +
+  theme_minimal()
+
+
+#Regression Analysis
+
+#Simple Linear Regression
+
+# Predict bmi based on age
+model_lm=lm(bmi~age,data=data)
+summary(model_lm)
+
+#The coefficient of age shows how BMI changes per unit increase in age.
+#p < 0.05 indicates a significant relationship.
+
+#visualizing the result
+ggplot(data, aes(x = age, y = bmi)) +
+  geom_point(alpha = 0.3) +
+  geom_smooth(method = "lm", color = "red") +
+  labs(title = "Relationship Between Age and BMI",
+       x = "Age (years)",
+       y = "Body Mass Index (BMI)") +
+  theme_minimal()
+
+
+
+#Multiple Linear Regression
+
+# Predict BMI based on age and gender
+model_lm1=lm(bmi~age+gender,data=data)
+summary(model_lm1)
+#R-squared shows the proportion of variance in BMI explained by age + gender.
+
+#Get Group Means
+aggregate(bmi ~ gender, data = data, mean)
+
+#visualizing the results
+ggplot(data, aes(x = age, y = bmi, color = gender)) +
+  geom_point(alpha = 0.3) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(title = "BMI vs Age by Gender",
+       x = "Age (years)", y = "Body Mass Index (BMI)") +
+  theme_minimal()
+
+
+#Logistic Regression (for binary outcome)
+unique(data$heart_disease)
+
+model3=glm(heart_disease~age+bmi+gender,data=data,family = binomial)
+summary(model3)
+
+# Get odds ratios
+exp(coef(model3))
+
+# Coefficients Interpretation (Before Exponentiation)
+#Variable	Estimate (β)	Meaning
+#(Intercept)	-8.203	Log-odds of heart disease when all predictors = 0 (not directly interpretable)
+#age	0.0805	As age increases by 1 year, the log-odds of heart disease increase by 0.0805
+#bmi	0.0093	As BMI increases by 1 unit, log-odds of heart disease increase by 0.009 (not significant)
+#genderMale	0.869	Males have higher log-odds of heart disease compared to females (reference group)
+#genderOther	-6.665	Large SE and non-significant — likely due to very few cases in this group
+
+#Statistical Significance
+#Variable	p-value	Interpretation
+#age	< 2e-16	✅ Significant — strong evidence that age affects heart disease risk
+#bmi	0.392	❌ Not significant — BMI doesn’t significantly predict heart disease here
+#genderMale	7.37e-11	✅ Significant — gender (Male) is strongly associated with heart disease
+#genderOther	0.984	❌ Not significant — insufficient data or effect
+
+#Visualizations
+# Histogram
+ggplot(data, aes(x = age)) + geom_histogram(bins = 20, fill = "skyblue")
+
+# Boxplot of BMI by gender
+ggplot(data, aes(x = gender, y = bmi, fill = gender)) + geom_boxplot()
+
+# Scatterplot with regression line
+ggplot(data, aes(x = age, y = bmi)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE, color = "red")
+
+
+# Predict probabilities from model3
+data$predicted_prob <- predict(model3,
+                                   data=data, type = "response")
+
+
+# Plot predicted probability vs age by gender
+ggplot(data, aes(x = age, y = predicted_prob, color = gender)) +
+  geom_line(size = 1.2) +
+  labs(
+    title = "Predicted Probability of Heart Disease by Age and Gender",
+    x = "Age (years)",
+    y = "Predicted Probability of Heart Disease",
+    color = "Gender"
+  ) +
+  theme_minimal(base_size = 14)
+
+#An upward trend with age → meaning probability of heart disease increases as people get older.
+
+#Male line higher than female line → indicating males have higher predicted risk across all ages.
+
+#The vertical distance between lines shows the magnitude of gender effect (from your OR ≈ 2.4).
+
+
+```
+
